@@ -1,0 +1,5 @@
+# example targets file — one URL per line, '#' for comments
+https://example.com
+https://www.google.com
+https://github.com
+# https://commented-out.example
