@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/KassieIII/go-pingmon/internal/check"
@@ -25,6 +26,44 @@ func TestHealth(t *testing.T) {
 	}
 	if body["status"] != "ok" {
 		t.Fatalf("want status=ok, got %q", body["status"])
+	}
+}
+
+func TestHealthzAlias(t *testing.T) {
+	s := New(store.New(10))
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	s.Routes().ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("want 200, got %d", rec.Code)
+	}
+}
+
+func TestMetrics(t *testing.T) {
+	st := store.New(10)
+	st.Append(check.Result{Target: check.Target{Name: "api", URL: "http://api"}, StatusCode: 200, Up: true})
+	s := New(st)
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/metrics", nil)
+	s.Routes().ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("want 200, got %d", rec.Code)
+	}
+	if got := rec.Header().Get("Content-Type"); !strings.Contains(got, "text/plain") {
+		t.Fatalf("want text/plain content type, got %q", got)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		"pingmon_targets_total 1",
+		`pingmon_target_up{target="api",url="http://api"} 1`,
+		`pingmon_probe_status_code{target="api",url="http://api"} 200`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("metrics body missing %q:\n%s", want, body)
+		}
 	}
 }
 

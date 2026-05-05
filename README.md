@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/KassieIII/go-pingmon/actions/workflows/ci.yml/badge.svg)](https://github.com/KassieIII/go-pingmon/actions/workflows/ci.yml)
 [![Go Report Card](https://goreportcard.com/badge/github.com/KassieIII/go-pingmon)](https://goreportcard.com/report/github.com/KassieIII/go-pingmon)
+[![GHCR](https://img.shields.io/badge/GHCR-go--pingmon-0f172a?logo=github)](https://github.com/KassieIII/go-pingmon/pkgs/container/go-pingmon)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 Concurrent uptime monitor with a CLI one-shot mode and a JSON HTTP API. Single
@@ -12,8 +13,9 @@ static binary, zero runtime dependencies, ~3 MB Docker image (distroless).
 - Worker-pool HTTP checker with context cancellation
 - One-shot CLI mode (CI-friendly: non-zero exit when any target is down)
 - HTTP API mode with periodic re-checks and in-memory ring-buffer history
+- Prometheus-compatible `/metrics` and `/healthz` endpoints for container probes
 - Pure stdlib, no external dependencies
-- `-race` clean test suite, `gofmt`/`go vet` enforced in CI
+- `-race` clean test suite, `gofmt`/`go vet` enforced in CI, GHCR image publish
 
 ## Quick start
 
@@ -33,6 +35,8 @@ go run ./cmd/pingmon -serve -addr=:8080 -interval=30s \
 | Method | Path                       | Description                          |
 | ------ | -------------------------- | ------------------------------------ |
 | GET    | `/health`                  | Liveness probe                       |
+| GET    | `/healthz`                 | Kubernetes/Docker-friendly alias     |
+| GET    | `/metrics`                 | Prometheus text exposition           |
 | GET    | `/api/results`             | Latest result for every target       |
 | GET    | `/api/history?url=<url>`   | Historical results (capped at N=200) |
 
@@ -54,6 +58,19 @@ curl http://localhost:8080/api/results
 ]
 ```
 
+Prometheus scrape example:
+
+```bash
+curl http://localhost:8080/metrics
+```
+
+```text
+pingmon_targets_total 2
+pingmon_target_up{target="https://example.com",url="https://example.com"} 1
+pingmon_probe_latency_seconds{target="https://example.com",url="https://example.com"} 0.142318
+pingmon_probe_status_code{target="https://example.com",url="https://example.com"} 200
+```
+
 ## Flags
 
 | Flag         | Default | Description                                       |
@@ -70,6 +87,12 @@ curl http://localhost:8080/api/results
 ```bash
 docker build -t pingmon .
 docker run --rm -p 8080:8080 pingmon -serve -targets="https://example.com"
+```
+
+Every push to `main` publishes a container image to GHCR:
+
+```bash
+docker pull ghcr.io/kassieiii/go-pingmon:latest
 ```
 
 ## Development
